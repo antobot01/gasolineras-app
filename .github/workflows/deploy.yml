@@ -1,46 +1,46 @@
 name: Update data and deploy to Pages
 
-  on:
-    schedule:
-      # GitHub cron runs in UTC. Every 2 hours, on the hour (00:00, 02:00, ... 22:00 UTC).
-      - cron: "0 */2 * * *"
-    workflow_dispatch:
-    push:
-      branches: [main]
+on:
+  schedule:
+    # GitHub cron runs in UTC. Every 2 hours, on the hour (00:00, 02:00, ... 22:00 UTC).
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
 
-  permissions:
-    contents: read
-    pages: write
-    id-token: write
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
-  concurrency:
-    group: pages
-    cancel-in-progress: false
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
-  jobs:
-    build:
-      runs-on: ubuntu-latest
-      steps:
-        - uses: actions/checkout@v4
-        - uses: actions/setup-node@v4
-          with:
-            node-version: 22
-            cache: npm
-        - run: npm ci
-        - run: npm run fetch-data || echo "fetch failed, using committed snapshot"
-          if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        - run: npm run build
-        - uses: actions/configure-pages@v5
-        - uses: actions/upload-pages-artifact@v3
-          with:
-            path: dist
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run fetch-data || echo "fetch failed, using committed snapshot"
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
 
-    deploy:
-      needs: build
-      runs-on: ubuntu-latest
-      environment:
-        name: github-pages
-        url: ${{ steps.deployment.outputs.page_url }}
-      steps:
-        - id: deployment
-          uses: actions/deploy-pages@v4
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
