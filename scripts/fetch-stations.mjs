@@ -1,10 +1,9 @@
-// Downloads the Madrid gas station list and prices from the government geoportal,
-// and saves a snapshot the app reads. Run once a day with: npm run fetch-data
+// Downloads the Madrid province gas station list and prices from the government geoportal,
+// and saves a snapshot the app reads. Run with: npm run fetch-data
 //
 // Flow (same calls as the official site):
-//   1. POST getMunicipios (form: idProvincia=28)      -> find "Madrid" (id 4354)
-//   2. POST busquedaEstacionesMapa (idMunicipio=4354) -> list of station ids
-//   3. GET  {id}/busquedaEstacionPrecio               -> details + named prices, per station
+//   1. POST busquedaEstacionesMapa (idMunicipio empty) -> list of station ids for the province
+//   2. GET  {id}/busquedaEstacionPrecio                -> details + named prices, per station
 //
 // Requests are sequential with a short pause, so the government server isn't overloaded.
 // If the run fails, the existing snapshot is kept untouched.
@@ -15,7 +14,6 @@ import { dirname, join } from "node:path";
 
 const BASE = "https://geoportalgasolineras.es/geoportal/rest";
 const PROVINCE_ID = "28"; // Madrid (province)
-const MUNICIPALITY_NAME = "Madrid";
 const PAUSE_MS = 250;
 const RETRIES = 2;
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "data", "madrid-stations.json");
@@ -41,24 +39,12 @@ async function request(url, init = {}, attempt = 0) {
   }
 }
 
-// Municipality lookup: the endpoint takes form-encoded data, not JSON.
-async function findMunicipalityId() {
-  const municipios = await request(`${BASE}/getMunicipios`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: `idProvincia=${PROVINCE_ID}`,
-  });
-  const madrid = municipios.find((m) => m.desMunicipio === MUNICIPALITY_NAME);
-  if (!madrid) throw new Error(`Municipality "${MUNICIPALITY_NAME}" not found`);
-  return String(madrid.id);
-}
-
-// Station search: idProducto empty returns every station in the municipality.
-async function listStationIds(municipalityId) {
+// Station search: empty idMunicipio and idProducto return every station in the province.
+async function listStationIds() {
   const body = {
     tipoEstacion: "EESS",
     idProvincia: PROVINCE_ID,
-    idMunicipio: municipalityId,
+    idMunicipio: "",
     idProducto: "",
     rotulo: "",
     eessEconomicas: false,
@@ -106,11 +92,8 @@ function toStation(r) {
 
 async function main() {
   const started = new Date();
-  console.log("Fetching Madrid municipality id...");
-  const municipalityId = await findMunicipalityId();
-
-  console.log(`Listing stations for municipality ${municipalityId}...`);
-  const ids = await listStationIds(municipalityId);
+  console.log("Listing stations for the province...");
+  const ids = await listStationIds();
   console.log(`${ids.length} stations found. Fetching details and prices...`);
 
   const stations = [];
@@ -134,7 +117,7 @@ async function main() {
 
   const snapshot = {
     fetchedAt: started.toISOString(),
-    source: "geoportalgasolineras.es (Madrid municipality)",
+    source: "geoportalgasolineras.es (Madrid province)",
     stationCount: stations.length,
     stations,
   };
